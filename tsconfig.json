@@ -1,5 +1,5 @@
 {
-  "compilerOptions": {
+   "compilerOptions": {
     "target": "ES2017",
     "lib": ["dom", "dom.iterable", "esnext"],
     "allowJs": true,
@@ -18,8 +18,9 @@
         "name": "next"
       }
     ],
+    "baseUrl": ".",          // ADD THIS LINE
     "paths": {
-      "@/*": ["./*"]
+      "@/*": ["./*"]         // Now works!
     }
   },
   "include": [
