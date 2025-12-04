@@ -3,8 +3,7 @@
 import { useState, useEffect } from 'react';
 import { ShoppingBag, Menu, X, ArrowRight, MessageCircle } from 'lucide-react';
 import Link from 'next/link';
-import { getToken } from '@/lib/auth';
-import Footer from "@/components/Footer"
+
 
 export default function CreeperLanding() {
   const [isScrolled, setIsScrolled] = useState(false);
@@ -14,7 +13,7 @@ export default function CreeperLanding() {
 
   // Detect login only on client
   useEffect(() => {
-    setIsLoggedIn(!!getToken());
+    
   }, []);
 
   // Scroll effect
@@ -249,7 +248,7 @@ export default function CreeperLanding() {
       </section>
 
 
-            <Footer/>
+
   
     </div>
   );
