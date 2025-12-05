@@ -60,6 +60,7 @@ export default function AdminDashboard() {
   const [buyers, setBuyers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
   const [form, setForm] = useState<ProductForm>({
     name: '',
     description: '',
@@ -126,13 +127,32 @@ export default function AdminDashboard() {
   const handleProductSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setSuccess('');
+
+    // Validate required fields
+    if (!form.name || !form.price || !form.image) {
+      setError('Please fill in all required fields (Name, Price, Image URL)');
+      return;
+    }
+
+    // Validate price is a positive number
+    if (isNaN(Number(form.price)) || Number(form.price) <= 0) {
+      setError('Price must be a positive number');
+      return;
+    }
 
     try {
       if (editingId) {
         await adminApi.put(`/api/admin/products/${editingId}`, form);
+        setSuccess('Product updated successfully!');
       } else {
         await adminApi.post('/api/admin/products', form);
+        setSuccess('Product created successfully!');
       }
+      
+      // Clear success message after 3 seconds
+      setTimeout(() => setSuccess(''), 3000);
+      
       setShowProductForm(false);
       setEditingId(null);
       setForm({
@@ -165,12 +185,14 @@ export default function AdminDashboard() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Delete this product?')) return;
+    if (!confirm('Are you sure you want to delete this product? This action cannot be undone.')) return;
     try {
       await adminApi.delete(`/api/admin/products/${id}`);
+      setSuccess('Product deleted successfully!');
+      setTimeout(() => setSuccess(''), 3000);
       refreshProducts();
-    } catch (err) {
-      setError('Failed to delete product');
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to delete product');
     }
   };
 
@@ -180,6 +202,8 @@ export default function AdminDashboard() {
 
     try {
       await adminApi.patch(`/api/admin/orders/${orderId}/status`, draft);
+      setSuccess('Order updated successfully!');
+      setTimeout(() => setSuccess(''), 3000);
       const res = await adminApi.get('/api/admin/orders');
       setOrders(res.data.data || []);
       setOrderDrafts((prev) => {
@@ -195,6 +219,8 @@ export default function AdminDashboard() {
   const handleBlockUser = async (userId: string, isBlocked: boolean) => {
     try {
       await adminApi.patch(`/api/admin/users/${userId}/block`, { isBlocked, reason: isBlocked ? 'Blocked by admin' : '' });
+      setSuccess(`User ${isBlocked ? 'blocked' : 'unblocked'} successfully!`);
+      setTimeout(() => setSuccess(''), 3000);
       const res = await adminApi.get('/api/admin/users');
       setBuyers(res.data.data || []);
     } catch (err: any) {
@@ -231,6 +257,9 @@ export default function AdminDashboard() {
       <div className="max-w-7xl mx-auto px-6 py-8">
         {error && (
           <div className="mb-4 p-4 bg-red-50 text-red-600 rounded-md text-sm">{error}</div>
+        )}
+        {success && (
+          <div className="mb-4 p-4 bg-green-50 text-green-600 rounded-md text-sm">{success}</div>
         )}
 
         {/* Stats */}
@@ -312,34 +341,60 @@ export default function AdminDashboard() {
                 </tr>
               </thead>
               <tbody>
-                {products.map((product) => (
-                  <tr key={product.id} className="border-b">
-                    <td className="py-3 px-4">{product.name}</td>
-                    <td className="py-3 px-4">${Number(product.price).toFixed(2)}</td>
-                    <td className="py-3 px-4">{product.stock}</td>
-                    <td className="py-3 px-4">
-                      <span className={`px-2 py-1 rounded text-xs ${product.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
-                        {product.isActive ? 'Active' : 'Inactive'}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4">
-                      <div className="flex space-x-2">
-                        <button
-                          onClick={() => handleEdit(product)}
-                          className="text-blue-600 hover:text-blue-800"
-                        >
-                          <Edit className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => handleDelete(product.id)}
-                          className="text-red-600 hover:text-red-800"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
+                {products.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-8 text-center text-gray-500">
+                      No products found. Click "Add Product" to create your first product.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  products.map((product) => (
+                    <tr key={product.id} className="border-b hover:bg-gray-50">
+                      <td className="py-3 px-4">
+                        <div className="flex items-center space-x-3">
+                          {product.image && (
+                            <img src={product.image} alt={product.name} className="w-10 h-10 object-cover rounded" />
+                          )}
+                          <div>
+                            <div className="font-medium">{product.name}</div>
+                            {product.category && (
+                              <div className="text-xs text-gray-500">{product.category.name}</div>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-3 px-4">${Number(product.price).toFixed(2)}</td>
+                      <td className="py-3 px-4">
+                        <span className={`px-2 py-1 rounded text-xs ${product.stock > 0 ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+                          {product.stock}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className={`px-2 py-1 rounded text-xs ${product.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+                          {product.isActive ? 'Active' : 'Inactive'}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="flex space-x-2">
+                          <button
+                            onClick={() => handleEdit(product)}
+                            className="text-blue-600 hover:text-blue-800"
+                            title="Edit product"
+                          >
+                            <Edit className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => handleDelete(product.id)}
+                            className="text-red-600 hover:text-red-800"
+                            title="Delete product"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -349,7 +404,10 @@ export default function AdminDashboard() {
         <div className="bg-white rounded-lg shadow-sm p-6 mb-8">
           <h2 className="text-2xl font-semibold mb-6">Orders</h2>
           <div className="space-y-4">
-            {orders.map((order) => (
+            {orders.length === 0 ? (
+              <div className="text-center py-8 text-gray-500">No orders found.</div>
+            ) : (
+              orders.map((order) => (
               <div key={order.id} className="border rounded-lg p-4">
                 <div className="flex justify-between items-start mb-4">
                   <div>
@@ -400,7 +458,8 @@ export default function AdminDashboard() {
                   </button>
                 </div>
               </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
 
@@ -418,25 +477,33 @@ export default function AdminDashboard() {
                 </tr>
               </thead>
               <tbody>
-                {buyers.map((user) => (
-                  <tr key={user.id} className="border-b">
-                    <td className="py-3 px-4">{user.email}</td>
-                    <td className="py-3 px-4">{user.name || '—'}</td>
-                    <td className="py-3 px-4">
-                      <span className={`px-2 py-1 rounded text-xs ${user.isBlocked ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800'}`}>
-                        {user.isBlocked ? 'Blocked' : 'Active'}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4">
-                      <button
-                        onClick={() => handleBlockUser(user.id, !user.isBlocked)}
-                        className={`px-3 py-1 rounded text-sm ${user.isBlocked ? 'bg-green-600 text-white' : 'bg-red-600 text-white'}`}
-                      >
-                        {user.isBlocked ? 'Unblock' : 'Block'}
-                      </button>
+                {buyers.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="py-8 text-center text-gray-500">
+                      No users found.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  buyers.map((user) => (
+                    <tr key={user.id} className="border-b hover:bg-gray-50">
+                      <td className="py-3 px-4">{user.email}</td>
+                      <td className="py-3 px-4">{user.name || '—'}</td>
+                      <td className="py-3 px-4">
+                        <span className={`px-2 py-1 rounded text-xs ${user.isBlocked ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800'}`}>
+                          {user.isBlocked ? 'Blocked' : 'Active'}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4">
+                        <button
+                          onClick={() => handleBlockUser(user.id, !user.isBlocked)}
+                          className={`px-3 py-1 rounded text-sm hover:opacity-80 transition ${user.isBlocked ? 'bg-green-600 text-white' : 'bg-red-600 text-white'}`}
+                        >
+                          {user.isBlocked ? 'Unblock' : 'Block'}
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -445,7 +512,15 @@ export default function AdminDashboard() {
 
       {/* Product Form Modal */}
       {showProductForm && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+        <div 
+          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setShowProductForm(false);
+              setEditingId(null);
+            }
+          }}
+        >
           <div className="bg-white rounded-lg max-w-2xl w-full p-6 max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-6">
               <h3 className="text-2xl font-semibold">{editingId ? 'Edit Product' : 'Add Product'}</h3>

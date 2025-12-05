@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import DashboardLayout from '@/components/DashboardLayout';
 import api, { setAuthToken } from '@/lib/api';
 import { getToken } from '@/lib/auth';
-import { ShoppingBag } from 'lucide-react';
+import { ShoppingBag, ShoppingCart } from 'lucide-react';
 
 interface Product {
   id: string;
@@ -55,6 +55,9 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [placingOrder, setPlacingOrder] = useState(false);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [cartItemCount, setCartItemCount] = useState(0);
+  const [addingToCart, setAddingToCart] = useState<string | null>(null);
 
   useEffect(() => {
     const token = getToken();
@@ -81,13 +84,15 @@ export default function Dashboard() {
         setShippingAddress(profile.address || '');
 
         // FIXED: Correct endpoints
-        const [productsRes, ordersRes] = await Promise.all([
-          api.get('api/products'),     // ← Correct: /api/products
-          api.get('api/orders'),       // ← Correct: /api/orders
+        const [productsRes, ordersRes, cartRes] = await Promise.all([
+          api.get('/api/products'),     // ← Correct: /api/products
+          api.get('/api/orders'),       // ← Correct: /api/orders
+          api.get('/api/cart').catch(() => ({ data: { data: { items: [] } } })), // Cart might not exist yet
         ]);
 
         setProducts(productsRes.data.data || []);
         setOrders(ordersRes.data.data || []);
+        setCartItemCount(cartRes.data.data?.items?.length || 0);
       } catch (err: any) {
         console.error('Dashboard load failed:', err);
         if (err.response?.status === 401) {
@@ -111,6 +116,30 @@ export default function Dashboard() {
     setError('');
   };
 
+  const addToCart = async (product: Product) => {
+    setAddingToCart(product.id);
+    setError('');
+    setSuccess('');
+
+    try {
+      await api.post('/api/cart/items', {
+        productId: product.id,
+        quantity: 1,
+      });
+
+      // Refresh cart count
+      const cartRes = await api.get('/api/cart');
+      setCartItemCount(cartRes.data.data?.items?.length || 0);
+      
+      setSuccess(`${product.name} added to cart!`);
+      setTimeout(() => setSuccess(''), 3000);
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to add to cart');
+    } finally {
+      setAddingToCart(null);
+    }
+  };
+
   const placeOrder = async () => {
     if (!selectedProduct) return;
     if (!shippingName || !shippingPhone || !shippingAddress) {
@@ -122,14 +151,14 @@ export default function Dashboard() {
     setError('');
 
     try {
-      await api.post('/orders', {
+      await api.post('/api/orders', {
         items: [{ productId: selectedProduct.id, quantity }],
         shippingName,
         shippingPhone,
         shippingAddress,
       });
 
-      const refreshed = await api.get('/orders');
+      const refreshed = await api.get('/api/orders');
       setOrders(refreshed.data.data || []);
       setSelectedProduct(null);
     } catch (err: any) {
@@ -148,7 +177,7 @@ export default function Dashboard() {
   }
 
   return (
-    <DashboardLayout onScrollToProducts={scrollToProducts}>
+    <DashboardLayout onScrollToProducts={scrollToProducts} cartItemCount={cartItemCount}>
       {/* Hero */}
       <section className="bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 text-white py-24">
         <div className="max-w-7xl mx-auto px-6 text-center">
@@ -170,6 +199,16 @@ export default function Dashboard() {
       <section ref={productsRef} className="py-24 bg-gray-50">
         <div className="max-w-7xl mx-auto px-6">
           <h2 className="text-4xl font-light tracking-widest text-center mb-16">PRODUCTS</h2>
+          {success && (
+            <div className="mb-6 p-4 bg-green-50 text-green-600 rounded-md text-sm text-center">
+              {success}
+            </div>
+          )}
+          {error && (
+            <div className="mb-6 p-4 bg-red-50 text-red-600 rounded-md text-sm text-center">
+              {error}
+            </div>
+          )}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
             {products.map((product) => (
               <div key={product.id} className="bg-white rounded-lg overflow-hidden shadow-sm">
@@ -186,12 +225,35 @@ export default function Dashboard() {
                   <p className="text-lg font-semibold mb-4">
                     ${Number(product.price).toFixed(2)}
                   </p>
-                  <button
-                    onClick={() => startCheckout(product)}
-                    className="w-full bg-black text-white py-2 text-sm hover:bg-gray-800 transition"
-                  >
-                    Buy Now
-                  </button>
+                  <div className="flex space-x-2">
+                    <button
+                      onClick={() => addToCart(product)}
+                      disabled={addingToCart === product.id || product.stock === 0}
+                      className="flex-1 bg-gray-800 text-white py-2 text-sm hover:bg-gray-700 transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center space-x-1"
+                    >
+                      {addingToCart === product.id ? (
+                        <>
+                          <span className="animate-spin">⏳</span>
+                          <span>Adding...</span>
+                        </>
+                      ) : (
+                        <>
+                          <ShoppingCart className="w-4 h-4" />
+                          <span>Add to Cart</span>
+                        </>
+                      )}
+                    </button>
+                    <button
+                      onClick={() => startCheckout(product)}
+                      disabled={product.stock === 0}
+                      className="flex-1 bg-black text-white py-2 text-sm hover:bg-gray-800 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      Buy Now
+                    </button>
+                  </div>
+                  {product.stock === 0 && (
+                    <p className="text-xs text-red-600 mt-2 text-center">Out of stock</p>
+                  )}
                 </div>
               </div>
             ))}
