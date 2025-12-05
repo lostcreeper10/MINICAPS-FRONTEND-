@@ -3,16 +3,18 @@
 import { ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ShoppingBag, User, Settings, LogOut } from 'lucide-react';
+import { ShoppingBag, User, Settings, LogOut, ShoppingCart } from 'lucide-react';
 import { logout, getToken } from '@/lib/auth';
 import { setAuthToken } from '@/lib/api';
 
 export default function DashboardLayout({ 
   children, 
-  onScrollToProducts 
+  onScrollToProducts,
+  cartItemCount = 0
 }: { 
   children: ReactNode;
   onScrollToProducts?: () => void;
+  cartItemCount?: number;
 }) {
   const router = useRouter();
 
@@ -42,6 +44,18 @@ export default function DashboardLayout({
                 <ShoppingBag className="w-4 h-4" />
                 <span>Products</span>
               </button>
+              <Link
+                href="/dashboard/cart"
+                className="flex items-center space-x-2 text-sm text-gray-700 hover:text-black transition relative"
+              >
+                <ShoppingCart className="w-4 h-4" />
+                <span>Cart</span>
+                {cartItemCount > 0 && (
+                  <span className="absolute -top-2 -right-2 bg-black text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
+                    {cartItemCount > 9 ? '9+' : cartItemCount}
+                  </span>
+                )}
+              </Link>
               <Link
                 href="/dashboard/settings"
                 className="flex items-center space-x-2 text-sm text-gray-700 hover:text-black transition"

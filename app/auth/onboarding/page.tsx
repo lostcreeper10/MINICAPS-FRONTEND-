@@ -33,7 +33,7 @@ export default function OnboardingPage() {
     setLoading(true);
 
     try {
-      await api.post('api/auth/onboarding', formData);
+      await api.post('/api/auth/onboarding', formData);
       router.push('/dashboard');
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to complete onboarding');

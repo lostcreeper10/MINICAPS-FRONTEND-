@@ -22,14 +22,20 @@ export default function AdminLoginPage() {
       // ✅ FIXED: Correct backend endpoint
       const res = await adminApi.post('/api/admin/login', { email, password });
 
-      const { token } = res.data.data;
+      if (res.data.success && res.data.data?.token) {
+        const { token } = res.data.data;
 
-      setAdminToken(token);
-      setAdminAuthToken(token);
+        setAdminToken(token);
+        setAdminAuthToken(token);
 
-      router.push('/lostcreeper/dashboard');
+        router.push('/lostcreeper/dashboard');
+      } else {
+        setError('Invalid response from server');
+      }
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Invalid credentials');
+      console.error('Admin login error:', err);
+      const errorMessage = err.response?.data?.message || err.message || 'Failed to connect to server. Make sure the backend is running.';
+      setError(errorMessage);
     } finally {
       setLoading(false);
     }
